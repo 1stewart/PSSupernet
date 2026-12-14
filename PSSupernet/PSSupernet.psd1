@@ -4,7 +4,7 @@
     RootModule        = 'PSSupernet.psm1'
 
     # Version number of this module.
-    ModuleVersion     = '1.0.0'
+    ModuleVersion     = '2.0.0'
 
     # ID used to uniquely identify this module
     GUID              = '4049ea80-04ac-412f-ac33-7b39d4d7d8ea'
@@ -22,10 +22,7 @@
     PowerShellVersion = '5.0'
 
     # Functions to export from this module
-    FunctionsToExport = @('Confirm-RangeObject','Convert-BinaryIPAddressToNetwork','Convert-CIDRToSubnet','Convert-IPAddressToBinary',
-        'Convert-IPAddressToRange','ConvertTo-Supernet','Get-HostAddressDifference','Get-NewSubnetMask','Get-UsableAddressCount',
-        'Split-SequentialIPRange'
-    )
+    FunctionsToExport = @('ConvertTo-Supernet')
 
     # Cmdlets to export from this module
     CmdletsToExport   = ''
@@ -48,7 +45,17 @@
             ProjectUri   = 'https://github.com/1stewart/pssupernet'
 
             # ReleaseNotes of this module
-            ReleaseNotes = 'Initial release'
+            ReleaseNotes = @'
+2.0.0
+- Breaking: -Tolerance now defaults to 0 (exact merges only) instead of -1 (always supernet). Use -MaxEntries to merge without a tolerance limit.
+- Breaking: output is one object per supernet with Subnets, Supernet and Differential properties.
+- Breaking: only ConvertTo-Supernet is exported; helper functions are private.
+- Breaking: -KeepInvalid is replaced by the -MergedOnly switch. -KeepInvalid $false becomes -MergedOnly. Duplicate or nested subnets no longer count as merged.
+- Breaking: -Format JSON always outputs an array, even for a single supernet.
+- The module now fails to import if any of its files fail to load, instead of loading partially.
+- Added -MaxEntries to fit the output in to a given size, exposing the fewest extra addresses possible.
+- Overlapping and adjacent subnets are always combined in to the fewest exact CIDR blocks.
+'@
 
         } # End of PSData hashtable
 

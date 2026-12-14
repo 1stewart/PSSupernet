@@ -1,6 +1,7 @@
 BeforeAll {
 
-    Import-Module $PSScriptRoot\..\..\PSSupernet\PSSupernet.psd1 -Force
+    # helpers aren't exported, so load them directly
+    Get-ChildItem $PSScriptRoot\..\..\PSSupernet\private\*.ps1 | ForEach-Object { . $_.FullName }
 
 }
 
@@ -9,93 +10,52 @@ Describe "Split-SequentialIPRange tests" {
     $BadParameterCases = @(
         @{Value = [string]'abcde' } # just text
         @{Value = [int]123 } # number
-        @{Value = [PSCustomObject]@{Network = '192.168.1.0/24'; EndAddress = '192.168.1.255'}} # missing property
-        @{Value = [PSCustomObject]@{Network = '192.168.1.0/24'; StartAddress = '192.168.1.0'; EndAddress = '192.168.1.2555'}} # invalid address in property
+        @{Value = [PSCustomObject]@{Network = '192.168.1.0/24'; EndAddress = 3232236031}} # missing property
+        @{Value = [PSCustomObject]@{Network = '192.168.1.0/24'; StartAddress = 3232235776; EndAddress = '192.168.1.255'}} # invalid address in property
     )
 
     $ValidValueCases = @(
-        @{Value =
-            @(
-                [PSCustomObject]@{Network = '192.168.1.0/24'; StartAddress = '192.168.1.0'; EndAddress = '192.168.1.255'}
-                [PSCustomObject]@{Network = '192.168.2.0/24'; StartAddress = '192.168.2.0'; EndAddress = '192.168.2.255'}
-                [PSCustomObject]@{Network = '192.168.3.0/24'; StartAddress = '192.168.3.0'; EndAddress = '192.168.3.255'}
-                [PSCustomObject]@{Network = '192.168.10.0/24'; StartAddress = '192.168.10.0'; EndAddress = '192.168.10.255'}
-            );
-        Result =
-            @(
-                [PSCustomObject]@{Collection = '-1'; Ranges = @('192.168.10.0/24')}
-                [PSCustomObject]@{Collection = '0'; Ranges = @('192.168.1.0/24','192.168.2.0/24','192.168.3.0/24')}
-            )
-        }
-        @{Value =
-            @(
-                [PSCustomObject]@{Network = '10.0.1.90/28'; StartAddress = '10.0.1.80'; EndAddress = '10.0.1.95'}
-                [PSCustomObject]@{Network = '10.0.1.96/28'; StartAddress = '10.0.1.96'; EndAddress = '10.0.1.111'}
-                [PSCustomObject]@{Network = '10.0.1.112/28'; StartAddress = '10.0.1.112'; EndAddress = '10.0.1.127'}
-            );
-        Result =
-            @(
-                [PSCustomObject]@{Collection = '0'; Ranges = @('10.0.1.90/28','10.0.1.96/28','10.0.1.112/28')}
-            )
-        }
+        @{Name = 'sequential /24s and a gap'; Value = @('192.168.1.0/24', '192.168.2.0/24', '192.168.3.0/24', '192.168.10.0/24');
+            Result = @(@('192.168.1.0/24', '192.168.2.0/24', '192.168.3.0/24'), @('192.168.10.0/24')) }
+        @{Name = 'sequential /28s'; Value = @('10.0.1.90/28', '10.0.1.96/28', '10.0.1.112/28');
+            Result = @(, @('10.0.1.90/28', '10.0.1.96/28', '10.0.1.112/28')) }
+        @{Name = 'halves of a /24'; Value = @('10.0.0.0/25', '10.0.0.128/25');
+            Result = @(, @('10.0.0.0/25', '10.0.0.128/25')) }
+        @{Name = 'same third octet, different networks'; Value = @('10.0.0.0/24', '99.0.1.0/24');
+            Result = @(@('10.0.0.0/24'), @('99.0.1.0/24')) }
+        @{Name = 'overlapping'; Value = @('10.0.1.0/24', '10.0.0.0/16');
+            Result = @(, @('10.0.0.0/16', '10.0.1.0/24')) }
+        @{Name = 'out of order'; Value = @('10.0.2.0/24', '10.0.0.0/24', '10.0.1.0/24');
+            Result = @(, @('10.0.0.0/24', '10.0.1.0/24', '10.0.2.0/24')) }
     )
 
     It "Given an invalid parameter value, it'll throw" -TestCases $BadParameterCases {
         param (
             $Value
         )
-        { Split-SequentialIPRange -IPRange   $Value } | Should -Throw
         { Split-SequentialIPRange -IPRange $Value } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
-
-    }
-    if ($PSVersionTable.PSEdition -eq 'Core') {
-        It "Given a valid parameter value, it returns an object" -TestCases $ValidValueCases {
-            param (
-                $Value
-            )
-            (Split-SequentialIPRange -IPRange $Value).GetType() | Should -BeIn @('System.Object[]','PSCustomObject')
-        }
-    } else {
-        It "Given a valid parameter value, it returns an object" -TestCases $ValidValueCases {
-            param (
-                $Value
-            )
-            (Split-SequentialIPRange -IPRange $Value).GetType() | Should -BeIn @('System.Object[]','System.Management.Automation.PSCustomObject')
-        }
     }
 
-    It "Given a valid parameter value, it returns the expected output" -TestCases $ValidValueCases {
+    It "Given <Name>, it groups the ranges as expected" -TestCases $ValidValueCases {
         param (
             $Value,
             $Result
         )
-        Compare-Object $(Split-SequentialIPRange -IPRange $Value) $Result | Should -BeNullOrEmpty
+        [array]$Collections = Split-SequentialIPRange -IPRange (Convert-IPAddressToRange -IPAddress $Value)
+        $Collections.Count | Should -Be $Result.Count
+        for ($i = 0; $i -lt $Result.Count; $i++) {
+            [string[]]$Collections[$i].Ranges.Network | Should -Be $Result[$i]
+        }
     }
 
-    It "Given a parameter value that'd result in multiple indexes, it returns the expected output" -TestCases $ValidValueCases[0] {
-        param (
-            $Value
-        )
-        (Split-SequentialIPRange -IPRange $Value).Collection[0] | Should -Be -1
-        (Split-SequentialIPRange -IPRange $Value).Collection[1] | Should -Be 0
+    It "Given overlapping ranges, the collection spans the outermost addresses" {
+        $Collection = Split-SequentialIPRange -IPRange (Convert-IPAddressToRange -IPAddress @('10.0.0.0/16', '10.0.1.0/24', '10.1.0.0/24'))
+        $Collection.StartAddress | Should -Be 167772160 # 10.0.0.0
+        $Collection.EndAddress | Should -Be 167837951 # 10.1.0.255
     }
 
-    It "Given a parameter value that'd result in a single index, it returns the expected output" -TestCases $ValidValueCases[1] {
-        param (
-            $Value
-        )
-        (Split-SequentialIPRange -IPRange $Value).Collection[0] | Should -Be 0
-        (Split-SequentialIPRange -IPRange $Value).Collection.Count | Should -Be 1
-    }
-
-    It "Given a parameter value that includes KeepInvalid set to false, it writes to verbose" -TestCases $ValidValueCases[0] {
-        param (
-            $Value
-        )
-        $CurrentVerbosePreference = $VerbosePreference
-        $VerbosePreference = 'Continue'
-        $(Split-SequentialIPRange -IPRange $Value -KeepInvalid $false -Verbose 4>&1 | Select-String 'Dropping')| Should -Be 'Dropping Row [192.168.10.0/24] as count is only 1'
-        $VerbosePreference = $CurrentVerbosePreference
+    It "Accepts pipeline input" {
+        (Convert-IPAddressToRange -IPAddress @('10.0.0.0/24', '10.0.1.0/24') | Split-SequentialIPRange).Ranges.Count | Should -Be 2
     }
 
 }
