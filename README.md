@@ -170,7 +170,7 @@ Once a greedy approach has made a bad early merge it can't undo it. Instead, eve
 Because every option is scored, the result is the best possible answer, not an approximation. Each supernet's `Differential` is its size minus the addresses its inputs really need.
 
 ### Requirements
-* PowerShell 7
+* PowerShell 7 or Windows PowerShell 5.1
 
 ### Running tests
 The tests run on every pull request and push to `master`. To run them yourself, the easiest way is the same checks CI uses (see [Contributing](#contributing)):
