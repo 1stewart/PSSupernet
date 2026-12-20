@@ -21,17 +21,10 @@ Describe "Convert-IntegerToIPAddress tests" {
     )
 
     It "Given an invalid parameter value, it'll throw" -TestCases $BadParameterCases {
-        param (
-            $Value
-        )
         { Convert-IntegerToIPAddress -Integer $Value } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
     }
 
     It "Given <Value>, it returns <Result>" -TestCases $ValidValueCases {
-        param (
-            $Value,
-            $Result
-        )
         Convert-IntegerToIPAddress -Integer $Value | Should -Be $Result
     }
 

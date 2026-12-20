@@ -1,3 +1,7 @@
+# variables set in BeforeAll are used in the It blocks, which PSScriptAnalyzer cannot follow
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '')]
+param()
+
 BeforeAll {
 
     # helpers aren't exported, so load them directly
@@ -25,7 +29,6 @@ Describe "Get-RangeNodeLimitedEntry tests" {
     )
 
     It "Given a Count of <Count>, it returns the best <Count> entries" -TestCases $CountCases {
-        param ($Count, $Result)
         [array]$Entry = Get-RangeNodeLimitedEntry -Node $Root -Block $Block -Count $Count
         [string[]]$Entry.Network | Should -Be $Result
     }

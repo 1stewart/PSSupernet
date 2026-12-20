@@ -1,0 +1,5 @@
+[tools]
+powershell-core = "7.7.1"
+python = "3.13.18"
+pre-commit = "4.7.0"
+dagger = "0.21.12"

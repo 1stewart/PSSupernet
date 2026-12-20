@@ -51,18 +51,10 @@ Describe "ConvertTo-Supernet tests" {
     }
 
     It "Given an invalid parameter value, it'll throw" -TestCases $BadParameterCases {
-        param (
-            $Value
-        )
         { ConvertTo-Supernet -IPAddress $Value.IPAddress -Tolerance $Value.Tolerance -Format $Value.Format } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
     }
 
     It "Given <Name>, it'll return the expected supernets" -TestCases $ValidValueCases {
-        param (
-            $Value,
-            $Result,
-            $Subnets
-        )
         [array]$Output = ConvertTo-Supernet -IPAddress $Value
         [string[]]$Output.Supernet | Should -Be $Result
         [string[]]$Output[0].Subnets | Should -Be $Subnets
@@ -70,18 +62,10 @@ Describe "ConvertTo-Supernet tests" {
     }
 
     It "Given <Name> in the wrong order, it'll return the expected supernets" -TestCases $ValidValueCases {
-        param (
-            $Value,
-            $Result
-        )
         [string[]](ConvertTo-Supernet -IPAddress $($Value | Sort-Object {Get-Random})).Supernet | Should -Be $Result
     }
 
     It "Given <Name> from the pipeline, it'll return the expected supernets" -TestCases $ValidValueCases {
-        param (
-            $Value,
-            $Result
-        )
         [string[]]($Value | ConvertTo-Supernet).Supernet | Should -Be $Result
     }
 

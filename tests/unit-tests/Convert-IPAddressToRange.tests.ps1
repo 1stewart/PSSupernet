@@ -24,25 +24,14 @@ Describe "Convert-IPAddressToRange tests" {
     )
 
     It "Given an invalid parameter value, it'll throw" -TestCases $BadParameterCases {
-        param (
-            $Value
-        )
         { Convert-IPAddressToRange -IPAddress $Value } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
     }
 
     It "Given a valid parameter value, it returns an object with all three properties" -TestCases $ValidValueCases {
-        param (
-            $Value
-        )
         $((Convert-IPAddressToRange -IPAddress $Value) | Get-Member -MemberType NoteProperty).Name | Sort-Object | Should -Be @('EndAddress', 'Network', 'StartAddress')
     }
 
     It "Given <Value>, it returns the expected start and end addresses" -TestCases $ValidValueCases {
-        param (
-            $Value,
-            $Start,
-            $End
-        )
         $Range = Convert-IPAddressToRange -IPAddress $Value
         $Range.Network | Should -Be $Value
         $Range.StartAddress | Should -Be $Start

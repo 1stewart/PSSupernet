@@ -1,0 +1,58 @@
+name: Dagger CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Never run two releases at once; a newer PR run supersedes an older one.
+concurrency:
+  group: dagger-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Pull requests: run the pre-commit hooks and report what a merge would publish.
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Dagger CLI version the devcontainer uses, from .devcontainer/mise.toml.
+      - id: dagger
+        run: echo "version=$(sed -nE 's/^dagger *= *"([^"]+)".*/\1/p' .devcontainer/mise.toml)" >> "$GITHUB_OUTPUT"
+
+      - uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: ${{ steps.dagger.outputs.version }}
+          call: release --commit ${{ github.sha }} --dry-run
+
+  # master: test, then publish the manifest's version to GitHub and the
+  # PowerShell Gallery, only if it is in neither (fails if it is in just one).
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the vX.Y.Z tag and release
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Dagger CLI version the devcontainer uses, from .devcontainer/mise.toml.
+      - id: dagger
+        run: echo "version=$(sed -nE 's/^dagger *= *"([^"]+)".*/\1/p' .devcontainer/mise.toml)" >> "$GITHUB_OUTPUT"
+
+      - uses: dagger/dagger-for-github@v8.4.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        with:
+          version: ${{ steps.dagger.outputs.version }}
+          call: >-
+            release
+            --commit ${{ github.sha }}
+            --github-token env:GITHUB_TOKEN
+            --psgallery-api-key env:PSGALLERY_API_KEY

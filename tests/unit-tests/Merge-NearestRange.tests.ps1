@@ -202,6 +202,34 @@ Describe "Merge-NearestRange tests" {
         $Result.Differential | Should -Be 4294967294
     }
 
+    It "Given blocks without Differential or Subnets, it fills them in" {
+        [array]$Result = Merge-NearestRange -IPRange (Convert-IPAddressToRange -IPAddress @('10.0.1.0/24', '10.0.4.0/24')) -Tolerance 0
+        $Result.Count | Should -Be 2
+        $Result[0].Differential | Should -Be 0
+        $Result[0].Differential | Should -BeOfType [int64]
+        , $Result[0].Subnets | Should -BeOfType [string[]]
+        [string[]]$Result[0].Subnets | Should -Be @('10.0.1.0/24')
+    }
+
+    It "Given a block that isn't CIDR-aligned, it'll throw" {
+        # 10.0.0.1 - 10.0.0.2 is a power of 2 in size but doesn't start on a multiple of it
+        $Block = [PSCustomObject]@{Network = '10.0.0.1'; StartAddress = 167772161; EndAddress = 167772162 }
+        { Merge-NearestRange -IPRange @($Block) } | Should -Throw ([WildcardPattern]::Escape('Block [10.0.0.1] is not a CIDR-aligned block'))
+    }
+
+    It "Given a block that isn't a power of 2 in size, it'll throw" {
+        $Block = [PSCustomObject]@{Network = '10.0.0.0'; StartAddress = 167772160; EndAddress = 167772162 }
+        { Merge-NearestRange -IPRange @($Block) } | Should -Throw ([WildcardPattern]::Escape('Block [10.0.0.0] is not a CIDR-aligned block'))
+    }
+
+    It "Given nested blocks, it'll throw" {
+        { Merge-NearestRange -IPRange (Get-TestBlock @('10.0.0.0/23', '10.0.1.0/24')) } | Should -Throw ([WildcardPattern]::Escape('Block [10.0.1.0/24] overlaps block [10.0.0.0/23]'))
+    }
+
+    It "Given duplicate blocks, it'll throw" {
+        { Merge-NearestRange -IPRange (Get-TestBlock @('10.0.0.0/24', '10.0.0.0/24')) } | Should -Throw ([WildcardPattern]::Escape('Block [10.0.0.0/24] overlaps block [10.0.0.0/24]'))
+    }
+
     Context "Compared with a brute force search" {
 
         # 8 - 11 blocks is enough for merging the closest pair to go wrong on about 1 in 3 seeds
@@ -210,7 +238,6 @@ Describe "Merge-NearestRange tests" {
         }
 
         It "Given random blocks (seed <Seed>), every MaxEntries matches the least extra addresses possible" -TestCases $RandomCases {
-            param ($Seed, $Count)
             [array]$Block = Get-RandomBlock -Seed $Seed -Count $Count
             for ([int]$MaxEntries = 1; $MaxEntries -le $Count; $MaxEntries++) {
                 $Expected = Get-BruteForceBest -Block $Block -MaxEntries $MaxEntries
@@ -222,7 +249,6 @@ Describe "Merge-NearestRange tests" {
         }
 
         It "Given random blocks (seed <Seed>) and a Tolerance, it matches the least extra addresses possible" -TestCases $RandomCases {
-            param ($Seed, $Count)
             [array]$Block = Get-RandomBlock -Seed $Seed -Count $Count
             $Expected = Get-BruteForceBest -Block $Block -MaxEntries ($Count - 1) -Tolerance 512
             [array]$Result = Merge-NearestRange -IPRange $Block -Tolerance 512 -MaxEntries ($Count - 1) -WarningAction SilentlyContinue

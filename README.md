@@ -166,25 +166,66 @@ Once a greedy approach has made a bad early merge it can't undo it. Instead, eve
 Because every option is scored, the result is the best possible answer, not an approximation. Each supernet's `Differential` is its size minus the addresses its inputs really need.
 
 ### Requirements
-* PowerShell 5.1 ![example workflow](https://github.com/1stewart/PSSupernet/actions/workflows/validate-powershell.yml/badge.svg)
-* PowerShell Core ![example workflow](https://github.com/1stewart/PSSupernet/actions/workflows/validate-pwsh.yml/badge.svg)
-* Pester 6 (if want to run tests)
+* PowerShell 7 ![Dagger CI](https://github.com/1stewart/PSSupernet/actions/workflows/dagger.yml/badge.svg)
 
 ### Running tests
-The tests are ran as part of a PR or branch commit, however if you want to run them locally.
+The tests run on every pull request and push to `master`. To run them yourself, the easiest way is the same checks CI uses (see [Contributing](#contributing)):
 
-1. Get Pester 6
-`Install-Module Pester -MinimumVersion 6.0.0 -Force -SkipPublisherCheck` (`-SkipPublisherCheck` is only needed on Windows, to replace the Pester 3 that ships with it)
+* `pre-commit run --all-files` inside the devcontainer, or
+* `dagger call test` anywhere with Docker and the Dagger CLI
 
-2. Define Pester configuration block (Only Run.Path is required, the others are optional)
+Without either, install the Pester version from `.devcontainer/post-create.ps1` and run the tests directly:
 ```powershell
-$PesterConfigurationOptions = @{
-    Run = @{ EnableExit = $true; Path = "./tests/unit-tests/" };
-    Output = @{ Verbosity = 'Detailed' };
-    CodeCoverage = @{ Enabled = $true; Path = @("PSSupernet/private","PSSupernet/public") }
-}
-
-$PesterConfiguration = New-PesterConfiguration -Hashtable $PesterConfigurationOptions
+Install-Module Pester -RequiredVersion 6.3.0 -Force -SkipPublisherCheck  # -SkipPublisherCheck is only needed on Windows
+Invoke-Pester -Path ./tests/unit-tests/ -Output Detailed
 ```
-3. Execute Pester with configuration block
-`Invoke-Pester -Configuration $PesterConfiguration`
+
+### Contributing
+Contributions are welcome. The repository comes with a devcontainer, pre-commit hooks and a [Dagger](https://dagger.io) pipeline, so the checks you run locally are the same ones CI runs.
+
+#### Development environment (devcontainer)
+Open the repository in VS Code and choose **Reopen in Container** (or open it in GitHub Codespaces). The container is defined in `.devcontainer/`:
+
+* `devcontainer.json`: the base image (pinned by digest), [mise](https://mise.jdx.dev) and Docker-in-Docker (so Dagger can run inside the container)
+* `mise.toml`: pinned versions of PowerShell, Python, pre-commit and the Dagger CLI
+* `post-create.ps1`: installs pinned versions of Pester and PSScriptAnalyzer, then installs the pre-commit hooks
+
+The Dagger pipeline builds its containers from these same files, so a tool's version is changed in one place: edit `.devcontainer/`, then rebuild the devcontainer (**Dev Containers: Rebuild Container**) and CI follows automatically. The pipeline refuses to run if `devcontainer.json` stops pinning the image digest or the mise version.
+
+#### Pre-commit hooks
+Inside the devcontainer, every `git commit` runs:
+
+* **PSScriptAnalyzer** on the staged module files
+* **Pester** unit tests from `tests/unit-tests/`, with code coverage
+
+To run them against every file without committing:
+```sh
+pre-commit run --all-files
+```
+
+#### Local checks with Dagger
+The pipeline (in `.dagger/`) runs the same hooks inside a rebuild of the devcontainer, so a result on your machine matches the result in GitHub Actions. Run these from the repository root:
+
+| Command | What it does |
+|---|---|
+| `dagger call test` | Runs every pre-commit hook against all files |
+| `dagger call version` | Prints the `ModuleVersion` from the manifest |
+| `dagger call check` | Shows whether that version is already on GitHub and the PowerShell Gallery |
+| `dagger call release --commit $(git rev-parse HEAD) --dry-run` | Does everything a release does (tests, checks, builds the package) except publish |
+| `dagger call package export --path ./PSSupernet.nupkg` | Builds the package that would go to the Gallery, to inspect it |
+
+Dagger needs Docker. It is already set up in the devcontainer; outside it, install Docker and the Dagger CLI version listed in `.devcontainer/mise.toml`. Local runs test your working tree, uncommitted changes included; files ignored by git are left out, as in a fresh clone.
+
+#### CI and releases
+The `Dagger CI` workflow (`.github/workflows/dagger.yml`) runs:
+
+* **On a pull request to `master`:** a release dry run, which shows what merging would publish
+* **On a push to `master`:** a release, which publishes `ModuleVersion` to GitHub (a `vX.Y.Z` tag and release) and the PowerShell Gallery if the tests pass and the version is in **neither** place. If it is in both, nothing happens. If it is in only one, the run fails so the mismatch can be fixed by hand.
+
+To release a new version, in your pull request:
+
+1. Bump `ModuleVersion` in `PSSupernet/PSSupernet.psd1`
+2. Add the changes to `ReleaseNotes` in the same file (they become the GitHub release notes)
+3. Update the expected version in `tests/unit-tests/PSSupernet.tests.ps1`
+
+Only the `PSSupernet/` folder is published to the Gallery; tests, hooks and CI files stay in the repository. Publishing needs a `PSGALLERY_API_KEY` repository secret.

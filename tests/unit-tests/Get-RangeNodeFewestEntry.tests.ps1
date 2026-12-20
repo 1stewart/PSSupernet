@@ -1,3 +1,7 @@
+# variables set in BeforeAll are used in the It blocks, which PSScriptAnalyzer cannot follow
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '')]
+param()
+
 BeforeAll {
 
     # helpers aren't exported, so load them directly
@@ -24,7 +28,6 @@ Describe "Get-RangeNodeFewestEntry tests" {
     )
 
     It "Given a Tolerance of <Tolerance>, it returns the fewest entries within it" -TestCases $ToleranceCases {
-        param ($Tolerance, $Result)
         $Root = Get-RangeNode -Block $Block -First 0 -Last 2 -Tolerance $Tolerance
         [array]$Entry = Get-RangeNodeFewestEntry -Node $Root -Block $Block
         [string[]]$Entry.Network | Should -Be $Result

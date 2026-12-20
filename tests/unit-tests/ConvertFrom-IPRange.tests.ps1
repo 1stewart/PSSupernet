@@ -27,10 +27,6 @@ Describe "ConvertFrom-IPRange tests" {
     )
 
     It "Given an invalid parameter value, it'll throw" -TestCases $BadParameterCases {
-        param (
-            $Start,
-            $End
-        )
         { ConvertFrom-IPRange -StartAddress $Start -EndAddress $End } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
     }
 
@@ -39,20 +35,11 @@ Describe "ConvertFrom-IPRange tests" {
     }
 
     It "Given <Start> - <End>, it returns <Result>" -TestCases $ValidValueCases {
-        param (
-            $Start,
-            $End,
-            $Result
-        )
         $Range = Get-TestRange $Start $End
         [string[]](ConvertFrom-IPRange @Range).Network | Should -Be $Result
     }
 
     It "Given <Start> - <End>, the blocks cover exactly the range with no gaps" -TestCases $ValidValueCases {
-        param (
-            $Start,
-            $End
-        )
         $Range = Get-TestRange $Start $End
         [array]$Blocks = ConvertFrom-IPRange @Range
         $Blocks[0].StartAddress | Should -Be $Range.StartAddress

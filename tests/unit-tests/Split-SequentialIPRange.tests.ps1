@@ -30,17 +30,10 @@ Describe "Split-SequentialIPRange tests" {
     )
 
     It "Given an invalid parameter value, it'll throw" -TestCases $BadParameterCases {
-        param (
-            $Value
-        )
         { Split-SequentialIPRange -IPRange $Value } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
     }
 
     It "Given <Name>, it groups the ranges as expected" -TestCases $ValidValueCases {
-        param (
-            $Value,
-            $Result
-        )
         [array]$Collections = Split-SequentialIPRange -IPRange (Convert-IPAddressToRange -IPAddress $Value)
         $Collections.Count | Should -Be $Result.Count
         for ($i = 0; $i -lt $Result.Count; $i++) {

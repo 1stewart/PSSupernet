@@ -1,3 +1,7 @@
+# variables set in BeforeAll are used in the It blocks, which PSScriptAnalyzer cannot follow
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '')]
+param()
+
 BeforeAll {
 
     # helpers aren't exported, so load them directly
