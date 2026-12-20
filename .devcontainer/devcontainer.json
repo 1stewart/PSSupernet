@@ -9,7 +9,8 @@
   },
   "remoteEnv": {
     "PATH": "/home/vscode/.local/share/mise/shims:${containerEnv:PATH}",
-    "MISE_GLOBAL_CONFIG_FILE": "${containerWorkspaceFolder}/.devcontainer/mise.toml"
+    "MISE_GLOBAL_CONFIG_FILE": "${containerWorkspaceFolder}/.devcontainer/mise.toml",
+    "MISE_LOCKED": "1"
   },
   "postCreateCommand": "mise trust .devcontainer/mise.toml && mise install && pwsh -NoProfile -File .devcontainer/post-create.ps1",
   "customizations": {

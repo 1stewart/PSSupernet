@@ -192,9 +192,16 @@ Open the repository in VS Code and choose **Reopen in Container** (or open it in
 
 * `devcontainer.json`: the base image (pinned by digest), [mise](https://mise.jdx.dev) and Docker-in-Docker (so Dagger can run inside the container)
 * `mise.toml`: pinned versions of PowerShell, Python, pre-commit and the Dagger CLI
+* `mise.lock`: the download URL and SHA-256 checksum of each of those tools, for Linux x64 and arm64. A download that doesn't match is refused, and `MISE_LOCKED=1` refuses any tool that isn't in the lockfile
 * `post-create.ps1`: installs pinned versions of Pester and PSScriptAnalyzer, then installs the pre-commit hooks
 
 The Dagger pipeline builds its containers from these same files, so a tool's version is changed in one place: edit `.devcontainer/`, then rebuild the devcontainer (**Dev Containers: Rebuild Container**) and CI follows automatically. The pipeline refuses to run if `devcontainer.json` stops pinning the image digest or the mise version.
+
+To change a tool's version, edit `mise.toml`, then refresh the lockfile from inside the devcontainer:
+```sh
+mise lock -g --platform linux-x64,linux-arm64
+```
+To change mise itself, update the mise feature's `version` in `devcontainer.json` and `MISE_IMAGE` (version and digest) in `.dagger/src/pssupernet/main.py` together; the pipeline refuses to run if they differ.
 
 #### Pre-commit hooks
 Inside the devcontainer, every `git commit` runs:

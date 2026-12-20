@@ -28,6 +28,14 @@ MODULE_NAME = "PSSupernet"
 MANIFEST = f"{MODULE_NAME}/{MODULE_NAME}.psd1"
 DEVCONTAINER_JSON = ".devcontainer/devcontainer.json"
 MISE_FEATURE = "ghcr.io/devcontainers-extra/features/mise:1"
+# The image the mise binary is copied from, pinned by digest so a re-pushed tag
+# cannot change it. Its version must match the mise feature's version in
+# devcontainer.json; base() refuses to run if they differ. To upgrade, change
+# both, and take the digest from `docker buildx imagetools inspect jdxcode/mise:<version>`.
+MISE_IMAGE = (
+    "jdxcode/mise:2026.12.14"
+    "@sha256:68ceb7211167d149314203a33d18f004085412d61b0187b2923b564b43586ea7"
+)
 USER = "vscode"  # the devcontainer's remote user
 HOME = f"/home/{USER}"
 WORKDIR = f"{HOME}/src"
@@ -116,7 +124,13 @@ class Pssupernet:
         """
         image, mise_version = await self._devcontainer()
         devcontainer = self.source.directory(".devcontainer")
-        mise = dag.container().from_(f"jdxcode/mise:{mise_version}").file("/usr/local/bin/mise")
+        pinned = MISE_IMAGE.split("@")[0].split(":")[1]
+        if mise_version != pinned:
+            raise ValueError(
+                f"{DEVCONTAINER_JSON} uses mise {mise_version} but MISE_IMAGE in "
+                f".dagger/src/pssupernet/main.py is {pinned}: update MISE_IMAGE to match"
+            )
+        mise = dag.container().from_(MISE_IMAGE).file("/usr/local/bin/mise")
         return (
             dag.container()
             .from_(image)
@@ -127,6 +141,8 @@ class Pssupernet:
             .with_env_variable("MISE_GLOBAL_CONFIG_FILE", f"{WORKDIR}/.devcontainer/mise.toml")
             .with_env_variable("PATH", f"{HOME}/.local/share/mise/shims:${{PATH}}", expand=True)
             .with_env_variable("MISE_YES", "1")
+            # Install only tools in .devcontainer/mise.lock, at its checksums.
+            .with_env_variable("MISE_LOCKED", "1")
             .with_directory(WORKDIR, dag.directory(), owner=USER)
             .with_directory(f"{WORKDIR}/.devcontainer", devcontainer, owner=USER)
             .with_workdir(WORKDIR)
