@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: dagger
         run: echo "version=$(sed -nE 's/^dagger *= *"([^"]+)".*/\1/p' .devcontainer/mise.toml)" >> "$GITHUB_OUTPUT"
@@ -60,7 +60,7 @@ jobs:
     permissions:
       contents: write # create the vX.Y.Z tag and release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: dagger
         run: echo "version=$(sed -nE 's/^dagger *= *"([^"]+)".*/\1/p' .devcontainer/mise.toml)" >> "$GITHUB_OUTPUT"
