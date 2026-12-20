@@ -47,7 +47,8 @@ BeforeAll {
                     [int64]$Network = $Sorted[$RunStart].StartAddress - ($Sorted[$RunStart].StartAddress % $Size)
                     [int64]$Covered = 0
                     for ([int]$j = $RunStart; $j -le $i; $j++) { $Covered += $Sorted[$j].EndAddress - $Sorted[$j].StartAddress + 1 }
-                    $Runs.Add(@{Start = $Network; End = $Network + $Size - 1; Exposed = $Size - $Covered})
+                    # [PSCustomObject], not a hashtable: Windows PowerShell 5.1's Measure-Object can't read hashtable keys
+                    $Runs.Add([PSCustomObject]@{Start = $Network; End = $Network + $Size - 1; Exposed = $Size - $Covered})
                     $RunStart = $i + 1
                 }
             }
