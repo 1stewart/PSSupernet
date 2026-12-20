@@ -147,7 +147,8 @@ Describe "ConvertTo-Supernet tests" {
 
     It "Given the Format parameter JSON and no output, it'll output an empty JSON array" {
         $Output = ConvertTo-Supernet -IPAddress @('10.0.0.0/24') -MergedOnly -Format 'JSON'
-        ($Output -join '').Trim() | Should -Be '[]'
+        # Windows PowerShell 5.1 writes an empty array as "[", blank lines, "]": still valid, empty JSON
+        ($Output -join "`n").Trim() | Should -Match '^\[\s*\]$'
     }
 
     It "Given the Format parameter Human, it'll output a human readable object" {
