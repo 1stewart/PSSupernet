@@ -44,6 +44,42 @@ GALLERY_DUPLICATE = re.compile(r"\b409\b|conflict|already exists", re.IGNORECASE
 GALLERY_DENIED = re.compile(r"\b40[13]\b|unauthori[sz]ed|forbidden", re.IGNORECASE)
 
 
+# Installs the built package from a local repository, as a user would from the
+# Gallery, then checks the installed copy. $env:VERSION is the expected version.
+VALIDATE_PACKAGE = r"""
+$ErrorActionPreference = 'Stop'
+$PSStyle.OutputRendering = 'PlainText'
+$name = 'PSSupernet'
+
+New-Item -ItemType Directory -Path /tmp/feed -Force | Out-Null
+Copy-Item -Path /tmp/package.nupkg -Destination "/tmp/feed/$name.$env:VERSION.nupkg"
+Register-PSResourceRepository -Name LocalFeed -Uri /tmp/feed -Trusted
+Install-PSResource -Name $name -Version $env:VERSION -Repository LocalFeed -Scope CurrentUser -TrustRepository -Quiet
+
+$available = @(Get-Module -ListAvailable -Name $name)
+if ($available.Count -ne 1) { throw "Expected one installed $name, found $($available.Count)" }
+$manifest = Test-ModuleManifest -Path $available[0].Path
+"manifest: Test-ModuleManifest passed for $($manifest.Name) $($manifest.Version)"
+if ("$($manifest.Version)" -ne $env:VERSION) { throw "Installed version $($manifest.Version), expected $env:VERSION" }
+foreach ($field in 'Author', 'Description') {
+    if ([string]::IsNullOrWhiteSpace($manifest.$field)) { throw "The Gallery requires $field in the manifest" }
+}
+"metadata: Author and Description present"
+
+Import-Module -Name $name -RequiredVersion $env:VERSION -Force
+$module = Get-Module -Name $name
+if ($module.ModuleBase -like '/home/vscode/src*') { throw "Imported the repository copy, not the installed package" }
+$expected = @((Import-PowerShellDataFile $available[0].Path).FunctionsToExport | Sort-Object)
+$exported = @($module.ExportedCommands.Keys | Sort-Object)
+if (Compare-Object $expected $exported) { throw "Exports $($exported -join ', '); manifest lists $($expected -join ', ')" }
+"import: loaded from $($module.ModuleBase), exports $($exported -join ', ')"
+
+$result = ConvertTo-Supernet -IPAddress '10.0.0.0/24', '10.0.1.0/24'
+if ($result.Supernet -ne '10.0.0.0/23') { throw "Smoke test: expected 10.0.0.0/23, got $($result.Supernet)" }
+"smoke test: 10.0.0.0/24 + 10.0.1.0/24 -> $($result.Supernet)"
+"""
+
+
 @object_type
 class Pssupernet:
     source: Annotated[
@@ -198,6 +234,23 @@ class Pssupernet:
         )
 
     @function
+    async def validate(self) -> str:
+        """Install the built package as a user would, then check and import it.
+
+        Runs Test-ModuleManifest on the installed copy, checks the metadata the
+        Gallery requires, compares the exported commands with the manifest and
+        runs a smoke test, so a broken package fails before it is published.
+        """
+        return await (
+            (await self.base())
+            .with_file("/tmp/package.nupkg", await self.package(), owner=USER)
+            .with_env_variable("VERSION", await self.version())
+            .with_new_file("/tmp/validate.ps1", VALIDATE_PACKAGE, owner=USER)
+            .with_exec(["pwsh", "-NoProfile", "-NonInteractive", "-File", "/tmp/validate.ps1"])
+            .stdout()
+        )
+
+    @function
     async def publish_gallery(
         self,
         api_key: Annotated[dagger.Secret, Doc("PowerShell Gallery API key")],
@@ -323,9 +376,10 @@ class Pssupernet:
                 f"Bump ModuleVersion, or publish {version} to {missing} by hand."
             )
 
-        # Build (and so validate) the package before publishing anywhere.
+        # Build and check the package before publishing anywhere.
         package = await self.package()
         log.append(f"package: {await package.name()} built from {MODULE_NAME}/")
+        log.extend(f"  {line}" for line in (await self.validate()).strip().splitlines())
 
         if dry_run:
             log.append("psgallery: would publish (dry run)")

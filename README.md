@@ -211,8 +211,9 @@ The pipeline (in `.dagger/`) runs the same hooks inside a rebuild of the devcont
 | `dagger call test` | Runs every pre-commit hook against all files |
 | `dagger call version` | Prints the `ModuleVersion` from the manifest |
 | `dagger call check` | Shows whether that version is already on GitHub and the PowerShell Gallery |
-| `dagger call release --commit $(git rev-parse HEAD) --dry-run` | Does everything a release does (tests, checks, builds the package) except publish |
+| `dagger call release --commit $(git rev-parse HEAD) --dry-run` | Does everything a release does (tests, checks, builds and validates the package) except publish |
 | `dagger call package export --path ./PSSupernet.nupkg` | Builds the package that would go to the Gallery, to inspect it |
+| `dagger call validate` | Installs the built package as a user would, then checks the manifest, imports it and runs a smoke test |
 
 Dagger needs Docker. It is already set up in the devcontainer; outside it, install Docker and the Dagger CLI version listed in `.devcontainer/mise.toml`. Local runs test your working tree, uncommitted changes included; files ignored by git are left out, as in a fresh clone.
 
@@ -220,7 +221,8 @@ Dagger needs Docker. It is already set up in the devcontainer; outside it, insta
 The `Dagger CI` workflow (`.github/workflows/dagger.yml`) runs:
 
 * **On a pull request to `master`:** a release dry run, which shows what merging would publish
-* **On a push to `master`:** a release, which publishes `ModuleVersion` to GitHub (a `vX.Y.Z` tag and release) and the PowerShell Gallery if the tests pass and the version is in **neither** place. If it is in both, nothing happens. If it is in only one, the run fails so the mismatch can be fixed by hand.
+* **On every pull request and push to `master`:** the Pester tests under Windows PowerShell 5.1, on a GitHub Windows runner. Windows PowerShell only exists on Windows, so this job runs outside Dagger, using the Pester version pinned in `.devcontainer/post-create.ps1`
+* **On a push to `master`:** once the Windows PowerShell tests pass, a release, which publishes `ModuleVersion` to GitHub (a `vX.Y.Z` tag and release) and the PowerShell Gallery if the tests pass and the version is in **neither** place. If it is in both, nothing happens. If it is in only one, the run fails so the mismatch can be fixed by hand.
 
 To release a new version, in your pull request:
 
@@ -228,4 +230,4 @@ To release a new version, in your pull request:
 2. Add the changes to `ReleaseNotes` in the same file (they become the GitHub release notes)
 3. Update the expected version in `tests/unit-tests/PSSupernet.tests.ps1`
 
-Only the `PSSupernet/` folder is published to the Gallery; tests, hooks and CI files stay in the repository. Publishing needs a `PSGALLERY_API_KEY` repository secret.
+Only the `PSSupernet/` folder is published to the Gallery; tests, hooks and CI files stay in the repository. Publishing needs a `PSGALLERY_API_KEY` secret in the repository's `release` environment.
