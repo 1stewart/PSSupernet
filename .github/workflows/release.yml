@@ -1,4 +1,4 @@
-name: CI
+name: Release
 
 on:
   pull_request:
@@ -9,64 +9,23 @@ on:
 
 # Never run two releases at once; a newer PR run supersedes an older one.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # PSScriptAnalyzer + Pester through the pre-commit hooks, in a rebuild of the
-  # devcontainer (PowerShell 7), via Dagger.
+  # The two test workflows, called here so the release jobs can wait for them.
+  # They also run on their own, for their README badges.
   pwsh:
     name: Tests (PowerShell 7)
-    runs-on: ubuntu-24.04
+    uses: ./.github/workflows/tests-pwsh.yml
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@v4
 
-      # The Dagger CLI version the devcontainer uses, from .devcontainer/mise.toml.
-      - id: dagger
-        run: echo "version=$(sed -nE 's/^dagger *= *"([^"]+)".*/\1/p' .devcontainer/mise.toml)" >> "$GITHUB_OUTPUT"
-
-      - uses: dagger/dagger-for-github@v8.4.1
-        with:
-          version: ${{ steps.dagger.outputs.version }}
-          call: test
-
-  # The manifest supports Windows PowerShell 5.1 (PowerShellVersion = '5.0'),
-  # which only exists on Windows, so Dagger's Linux containers cannot run it.
-  # This job runs the same Pester hook, with the Pester version the devcontainer
-  # pins, under powershell.exe on a Windows runner.
   windows-powershell:
     name: Tests (Windows PowerShell 5.1)
-    runs-on: windows-2025
+    uses: ./.github/workflows/tests-windows-powershell.yml
     permissions:
       contents: read
-    defaults:
-      run:
-        shell: powershell # Windows PowerShell 5.1, not pwsh
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: PowerShell version
-        run: $PSVersionTable | Format-Table -AutoSize
-
-      - name: Install Pester (version from .devcontainer/post-create.ps1)
-        run: |
-          $ErrorActionPreference = 'Stop'
-          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-          $setup = Get-Content -Raw .devcontainer/post-create.ps1
-          $version = [regex]::Match($setup, 'Install-Module -Name Pester -RequiredVersion (\S+)').Groups[1].Value
-          if (-not $version) { throw 'No Pester -RequiredVersion found in .devcontainer/post-create.ps1' }
-          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          # -SkipPublisherCheck replaces the Pester 3.4 that ships with Windows.
-          Install-Module -Name Pester -RequiredVersion $version -Scope CurrentUser -Force -SkipPublisherCheck
-          Get-Module -ListAvailable Pester | Format-Table Name, Version, ModuleBase -AutoSize
-
-      - name: Pester unit tests
-        run: |
-          powershell.exe -NoProfile -NonInteractive -File pre-commit/Invoke-PesterHook.ps1
-          exit $LASTEXITCODE
 
   # Pull requests: once both test jobs pass, report what merging would publish
   # (version checks, package build and validation; nothing is published).

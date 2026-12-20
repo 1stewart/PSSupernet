@@ -1,5 +1,9 @@
 # PSSupernet
 
+[![Tests (PowerShell 7)](https://github.com/1stewart/PSSupernet/actions/workflows/tests-pwsh.yml/badge.svg?branch=master)](https://github.com/1stewart/PSSupernet/actions/workflows/tests-pwsh.yml)
+[![Tests (Windows PowerShell 5.1)](https://github.com/1stewart/PSSupernet/actions/workflows/tests-windows-powershell.yml/badge.svg?branch=master)](https://github.com/1stewart/PSSupernet/actions/workflows/tests-windows-powershell.yml)
+[![Release](https://github.com/1stewart/PSSupernet/actions/workflows/release.yml/badge.svg?branch=master)](https://github.com/1stewart/PSSupernet/actions/workflows/release.yml)
+
 ### Description
 A PowerShell module for converting subnets in to supernets. Supernetting concepts are explained at https://www.cuyamaca.edu/student-support/tutoring-center/files/student-resources/How%20to%20Supernet-Cisco.pdf. Our original use case was to reduce the Microsoft published Azure service tag subnets to fit within entry limits, such as the 200 AKS authorized IP ranges or Azure Firewall rules.
 
@@ -166,7 +170,7 @@ Once a greedy approach has made a bad early merge it can't undo it. Instead, eve
 Because every option is scored, the result is the best possible answer, not an approximation. Each supernet's `Differential` is its size minus the addresses its inputs really need.
 
 ### Requirements
-* PowerShell 7 ![CI](https://github.com/1stewart/PSSupernet/actions/workflows/ci.yml/badge.svg)
+* PowerShell 7
 
 ### Running tests
 The tests run on every pull request and push to `master`. To run them yourself, the easiest way is the same checks CI uses (see [Contributing](#contributing)):
@@ -218,12 +222,13 @@ The pipeline (in `.dagger/`) runs the same hooks inside a rebuild of the devcont
 Dagger needs Docker. It is already set up in the devcontainer; outside it, install Docker and the Dagger CLI version listed in `.devcontainer/mise.toml`. Local runs test your working tree, uncommitted changes included; files ignored by git are left out, as in a fresh clone.
 
 #### CI and releases
-The `CI` workflow (`.github/workflows/ci.yml`) runs:
+Three workflows run on every pull request and push to `master`, each with its badge at the top of this page (the badges show `master`):
 
-* **Tests (PowerShell 7):** on every pull request and push to `master`, the pre-commit hooks (PSScriptAnalyzer and Pester) through Dagger, in a rebuild of the devcontainer
-* **Tests (Windows PowerShell 5.1):** on every pull request and push to `master`, the Pester tests under `powershell.exe` on a GitHub Windows runner. Windows PowerShell only exists on Windows, so this job runs outside Dagger, using the Pester version pinned in `.devcontainer/post-create.ps1`
-* **Release (dry run):** on a pull request, once both test jobs pass, shows what merging would publish, after checking the version and building and validating the package
-* **Release:** on a push to `master`, once both test jobs pass, publishes `ModuleVersion` to the PowerShell Gallery and GitHub (a `vX.Y.Z` tag and release) if the version is in **neither** place. If it is in both, nothing happens. If it is in only one, the run fails so the mismatch can be fixed by hand.
+* **Tests (PowerShell 7)** (`tests-pwsh.yml`): the pre-commit hooks (PSScriptAnalyzer and Pester) through Dagger, in a rebuild of the devcontainer
+* **Tests (Windows PowerShell 5.1)** (`tests-windows-powershell.yml`): the Pester tests under `powershell.exe` on a GitHub Windows runner. Windows PowerShell only exists on Windows, so this runs outside Dagger, using the Pester version pinned in `.devcontainer/post-create.ps1`
+* **Release** (`release.yml`): runs both test workflows, and once they pass:
+  * on a pull request, a dry run that shows what merging would publish, after checking the version and building and validating the package
+  * on a push to `master`, publishes `ModuleVersion` to the PowerShell Gallery and GitHub (a `vX.Y.Z` tag and release) if the version is in **neither** place. If it is in both, nothing happens. If it is in only one, the run fails so the mismatch can be fixed by hand.
 
 To release a new version, in your pull request:
 
