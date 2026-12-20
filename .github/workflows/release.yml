@@ -1,19 +1,78 @@
 name: Release
-on: 
-  push:
-    tags: 
-      - 'v[0-9]+.[0-9]+.[0-9]+'
-      
-jobs:
-  release:
-    if: |
-      github.actor == '1stewart' 
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@master
 
-    - uses: "marvinpinto/action-automatic-releases@latest"
-      with:
-        repo_token: "${{ secrets.GITHUB_TOKEN }}"
-        prerelease: false
-        name: "${{ github.ref_name }}"
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Never run two releases at once; a newer PR run supersedes an older one.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The two test workflows, called here so the release jobs can wait for them.
+  # They also run on their own, for their README badges.
+  pwsh:
+    name: Tests (PowerShell 7)
+    uses: ./.github/workflows/tests-pwsh.yml
+    permissions:
+      contents: read
+
+  windows-powershell:
+    name: Tests (Windows PowerShell 5.1)
+    uses: ./.github/workflows/tests-windows-powershell.yml
+    permissions:
+      contents: read
+
+  # Pull requests: once both test jobs pass, report what merging would publish
+  # (version checks, package build and validation; nothing is published).
+  release-dry-run:
+    name: Release (dry run)
+    if: github.event_name == 'pull_request'
+    needs: [pwsh, windows-powershell]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: dagger
+        run: echo "version=$(sed -nE 's/^dagger *= *"([^"]+)".*/\1/p' .devcontainer/mise.toml)" >> "$GITHUB_OUTPUT"
+
+      - uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
+        with:
+          version: ${{ steps.dagger.outputs.version }}
+          call: release --commit ${{ github.sha }} --dry-run
+
+  # master: once both test jobs pass, publish the manifest's version to the
+  # PowerShell Gallery and GitHub, only if it is in neither (fails if it is in
+  # just one). The Dagger release re-runs the PowerShell 7 tests itself, so it
+  # never publishes untested code even when run on its own.
+  release:
+    name: Release
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: [pwsh, windows-powershell]
+    runs-on: ubuntu-24.04
+    environment: release # holds the PSGALLERY_API_KEY secret
+    permissions:
+      contents: write # create the vX.Y.Z tag and release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: dagger
+        run: echo "version=$(sed -nE 's/^dagger *= *"([^"]+)".*/\1/p' .devcontainer/mise.toml)" >> "$GITHUB_OUTPUT"
+
+      - uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        with:
+          version: ${{ steps.dagger.outputs.version }}
+          call: >-
+            release
+            --commit ${{ github.sha }}
+            --github-token env:GITHUB_TOKEN
+            --psgallery-api-key env:PSGALLERY_API_KEY

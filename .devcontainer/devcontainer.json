@@ -1,0 +1,30 @@
+{
+  "name": "PSSupernet",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04@sha256:d94c97dd9cacf183d0a6fd12a8e87b526e9e928307674ae9c94139139c0c6eae",
+  "features": {
+    "ghcr.io/devcontainers-extra/features/mise:1": {
+      "version": "2026.12.14"
+    },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "remoteEnv": {
+    "PATH": "/home/vscode/.local/share/mise/shims:${containerEnv:PATH}",
+    "MISE_GLOBAL_CONFIG_FILE": "${containerWorkspaceFolder}/.devcontainer/mise.toml",
+    "MISE_LOCKED": "1"
+  },
+  "postCreateCommand": "mise trust .devcontainer/mise.toml && mise install && pwsh -NoProfile -File .devcontainer/post-create.ps1",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode.powershell",
+        "pspester.pester-test"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "pwsh",
+        "powershell.scriptAnalysis.enable": true,
+        "powershell.codeFormatting.preset": "OTBS",
+        "files.trimTrailingWhitespace": true
+      }
+    }
+  }
+}

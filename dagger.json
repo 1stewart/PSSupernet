@@ -1,0 +1,8 @@
+{
+  "name": "pssupernet",
+  "engineVersion": "v0.21.12",
+  "sdk": {
+    "source": "python"
+  },
+  "source": ".dagger"
+}

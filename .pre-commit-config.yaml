@@ -1,0 +1,17 @@
+# Git hooks managed by pre-commit (https://pre-commit.com).
+# Installed automatically in the devcontainer; run manually with `pre-commit run --all-files`.
+repos:
+  - repo: local
+    hooks:
+      - id: psscriptanalyzer
+        name: PSScriptAnalyzer
+        language: system
+        entry: pwsh -NoProfile -NonInteractive -File pre-commit/Invoke-ScriptAnalyzerHook.ps1
+        files: ^PSSupernet/.*\.(ps1|psm1|psd1)$
+
+      - id: pester-unit-tests
+        name: Pester unit tests
+        language: system
+        entry: pwsh -NoProfile -NonInteractive -File pre-commit/Invoke-PesterHook.ps1
+        files: ^(PSSupernet|tests/unit-tests)/
+        pass_filenames: false

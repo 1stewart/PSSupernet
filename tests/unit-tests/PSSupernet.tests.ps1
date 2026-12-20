@@ -6,19 +6,6 @@ BeforeAll {
 
 Describe "PSSupernet tests" {
 
-    $FunctionCases = @(
-        @{Name = 'Confirm-RangeObject' }
-        @{Name = 'Convert-BinaryIPAddressToNetwork'}
-        @{Name = 'Convert-CIDRToSubnet'}
-        @{Name = 'Convert-IPAddressToBinary'}
-        @{Name = 'Convert-IPAddressToRange'}
-        @{Name = 'ConvertTo-Supernet'}
-        @{Name = 'Get-HostAddressDifference'}
-        @{Name = 'Get-NewSubnetMask'}
-        @{Name = 'Get-UsableAddressCount'}
-        @{Name = 'Split-SequentialIPRange'}
-    )
-
     It "Imports successfully" {
         Get-Module PSSupernet | Should -Not -BeNullOrEmpty
     }
@@ -28,7 +15,7 @@ Describe "PSSupernet tests" {
     }
 
     It "Imports with the expected version" {
-        (Get-Module PSSupernet).Version | Should -Be '1.0.0'
+        (Get-Module PSSupernet).Version | Should -Be '2.0.0'
     }
 
     It "Imports with the expected description" {
@@ -51,15 +38,21 @@ Describe "PSSupernet tests" {
         (Get-Module PSSupernet).LicenseUri | Should -Be 'https://github.com/1stewart/pssupernet/blob/master/LICENSE'
     }
 
-    It "Exports the expected functions" -TestCases $FunctionCases {
-        param (
-            $Name
-        )
-        (Get-Module PSSupernet).ExportedCommands.Keys -contains $Name | Should -Be $true
+    It "Fails to import if a function file can't be loaded" {
+        $TempModule = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath ([guid]::NewGuid())
+        Copy-Item -Path "$PSScriptRoot/../../PSSupernet" -Destination $TempModule -Recurse
+        try {
+            Set-Content -Path (Join-Path $TempModule 'private/Merge-NearestRange.ps1') -Value 'throw "broken"'
+            { Import-Module (Join-Path $TempModule 'PSSupernet.psd1') -Force -ErrorAction Stop } | Should -Throw '*Merge-NearestRange*'
+        } finally {
+            Remove-Module PSSupernet -ErrorAction SilentlyContinue
+            Remove-Item -Path $TempModule -Recurse -Force
+            Import-Module $PSScriptRoot/../../PSSupernet/PSSupernet.psd1 -Force
+        }
     }
 
-    It "Doesn't export any unexpected functions" {
-        (Get-Module PSSupernet).ExportedCommands.Keys.Count | Should -Be 10
+    It "Exports only ConvertTo-Supernet" {
+        @((Get-Module PSSupernet).ExportedCommands.Keys) | Should -Be @('ConvertTo-Supernet')
     }
 
 }

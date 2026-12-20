@@ -1,0 +1,49 @@
+name: Tests (Windows PowerShell 5.1)
+
+# Runs on its own (for this workflow's README badge) and is called by ci.yml,
+# which waits for it before releasing. No concurrency group here: in a called
+# workflow it would collide with the caller's.
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  # The manifest supports Windows PowerShell 5.1 (PowerShellVersion = '5.0'),
+  # which only exists on Windows, so Dagger's Linux containers cannot run it.
+  # This job runs the same Pester hook, with the Pester version the devcontainer
+  # pins, under powershell.exe on a Windows runner.
+  windows-powershell:
+    name: Pester
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: powershell # Windows PowerShell 5.1, not pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: PowerShell version
+        run: $PSVersionTable | Format-Table -AutoSize
+
+      - name: Install Pester (version from .devcontainer/post-create.ps1)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          $setup = Get-Content -Raw .devcontainer/post-create.ps1
+          $version = [regex]::Match($setup, 'Install-Module -Name Pester -RequiredVersion (\S+)').Groups[1].Value
+          if (-not $version) { throw 'No Pester -RequiredVersion found in .devcontainer/post-create.ps1' }
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          # -SkipPublisherCheck replaces the Pester 3.4 that ships with Windows.
+          Install-Module -Name Pester -RequiredVersion $version -Scope CurrentUser -Force -SkipPublisherCheck
+          Get-Module -ListAvailable Pester | Format-Table Name, Version, ModuleBase -AutoSize
+
+      - name: Pester unit tests
+        run: |
+          powershell.exe -NoProfile -NonInteractive -File pre-commit/Invoke-PesterHook.ps1
+          exit $LASTEXITCODE

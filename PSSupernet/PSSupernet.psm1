@@ -1,22 +1,25 @@
 # Define load order + only import explicitly imported functions
 [array]$Modules = @(
-    "$($PSScriptRoot)\private\Confirm-RangeObject.ps1"
-    "$($PSScriptRoot)\private\Convert-BinaryIPAddressToNetwork.ps1"
-    "$($PSScriptRoot)\private\Convert-CIDRToSubnet.ps1"
-    "$($PSScriptRoot)\private\Convert-IPAddressToBinary.ps1"
-    "$($PSScriptRoot)\private\Convert-IPAddressToRange.ps1"
-    "$($PSScriptRoot)\private\Get-HostAddressDifference.ps1"
-    "$($PSScriptRoot)\private\Get-NewSubnetMask.ps1"
-    "$($PSScriptRoot)\private\Get-UsableAddressCount.ps1"
-    "$($PSScriptRoot)\private\Split-SequentialIPRange.ps1"
-    "$($PSScriptRoot)\public\ConvertTo-Supernet.ps1"
+    'private/Confirm-RangeObject.ps1'
+    'private/Convert-IntegerToIPAddress.ps1'
+    'private/Convert-IPAddressToInteger.ps1'
+    'private/Convert-IPAddressToRange.ps1'
+    'private/ConvertFrom-IPRange.ps1'
+    'private/Get-RangeNode.ps1'
+    'private/Get-RangeNodeFewestEntry.ps1'
+    'private/Get-RangeNodeLimitedEntry.ps1'
+    'private/Get-RangeNodeSupernet.ps1'
+    'private/Merge-NearestRange.ps1'
+    'private/Split-SequentialIPRange.ps1'
+    'public/ConvertTo-Supernet.ps1'
 )
 
-# Dot source the files
+# Dot source the files. A file that fails to load stops the import, rather than leaving a half-loaded module
 ForEach ($Module in $Modules) {
+    $Path = Join-Path -Path $PSScriptRoot -ChildPath $Module
     Try {
-        . $Module -Verbose
+        . $Path
     } Catch {
-        Write-Error "Failed to import function [$($Module)]: $_"
+        throw "Failed to import function [$($Path)]: $_"
     }
 }
